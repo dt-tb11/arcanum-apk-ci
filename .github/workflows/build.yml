@@ -43,7 +43,7 @@ jobs:
           chmod +x project/gradlew
           git apply --check --directory=project ci-changes.patch
           git apply --directory=project ci-changes.patch
-          (cd project && sha256sum -c ci-changes.sha256)
+          (cd project && sha256sum -c ../ci-changes.sha256)
           ls -la project
 
       - name: Install Android SDK packages
