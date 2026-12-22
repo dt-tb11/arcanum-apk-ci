@@ -1,0 +1,98 @@
+name: build-arcanum-fix1
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SOURCE_ZIP_URL: https://aka.doubaocdn.com/s/Hb2nJz521Y
+      SOURCE_ZIP_SHA256: 71d07e2d661e5cb185dc98b64d88f359475db255be8d9503b1470cf21f34dc67
+      CMAKE_BUILD_PARALLEL_LEVEL: 2
+    steps:
+      - name: Checkout CI repo
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Download fixed source zip and verify hash
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$SOURCE_ZIP_URL" -o handoff.zip
+          echo "$SOURCE_ZIP_SHA256  handoff.zip" | sha256sum -c -
+          unzip -q handoff.zip -d unpack
+          SRC_DIR="unpack/arcanum-fix1-build-handoff/source"
+          cp -r "$SRC_DIR" ./project
+          chmod +x project/gradlew
+          ls -la project
+
+      - name: Install Android SDK packages
+        run: |
+          set -uo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          echo "sdk.dir=$ANDROID_HOME" > project/local.properties
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -1)"
+          echo "sdkmanager=$SDKMANAGER"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "No sdkmanager found!" | tee sdk-log.txt
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1" 2>&1 | tee -a sdk-log.txt
+          if ! "$SDKMANAGER" "platforms;android-36.1" 2>&1 | tee -a sdk-log.txt; then
+            echo "platforms;android-36.1 failed first try, updating cmdline-tools..." | tee -a sdk-log.txt
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" --update 2>&1 | tee -a sdk-log.txt || true
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)"
+            "$SDKMANAGER" "platforms;android-36.1" 2>&1 | tee -a sdk-log.txt || true
+          fi
+          ls -la "$ANDROID_HOME/platforms" "$ANDROID_HOME/ndk" | tee -a sdk-log.txt
+
+      - name: Build APKs and run unit tests
+        id: gradle
+        run: |
+          set +e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          cd project
+          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=768m" :app:testFdroidDebugUnitTest :app:assembleFdroidRelease :app:assembleFdroidDebug > ../build-log.txt 2>&1
+          RC=$?
+          cd ..
+          echo "rc=$RC" >> "$GITHUB_OUTPUT"
+          echo "Gradle exit code: $RC"
+          tail -n 120 build-log.txt
+
+      - name: Collect APKs, permissions, certs, test summary
+        if: always()
+        run: |
+          python3 .ci-summarize.py
+
+      - name: Publish GitHub Release with APKs and logs
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RC: ${{ steps.gradle.outputs.rc }}
+        run: |
+          set -euo pipefail
+          TAG="ci-build-$GITHUB_RUN_NUMBER"
+          STATUS="FAILED"
+          if [ "${BUILD_RC:-1}" = "0" ]; then STATUS="SUCCESS"; fi
+          gh release create "$TAG" --target main --title "Arcanum fix1 CI #$GITHUB_RUN_NUMBER - $STATUS (rc=${BUILD_RC:-unknown})" --notes-file out/BUILD_SUMMARY.md
+          gh release upload "$TAG" out/* --clobber
+          echo "Published release: $TAG ($STATUS)"
