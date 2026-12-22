@@ -38,6 +38,10 @@ jobs:
           unzip -q handoff.zip -d unpack
           SRC_DIR="unpack/arcanum-fix1-build-handoff/source"
           cp -r "$SRC_DIR" ./project
+          if [ -d overrides ]; then
+            cp -r overrides/. project/
+            echo "Applied CI overrides from overrides/"
+          fi
           chmod +x project/gradlew
           ls -la project
 
