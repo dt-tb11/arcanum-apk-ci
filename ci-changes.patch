@@ -1,0 +1,142 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 413a962..b7df270 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -16,7 +16,7 @@ val localProps = Properties().apply {
+ // 干净机器没配私有签名钥匙时回退 debug 签名，保证 release 变体仍能编出可安装测试包；
+ // 配齐 local.properties 四个 KEYSTORE_* 后自动用正式签名。
+ val hasReleaseKeystore = listOf("KEYSTORE_PATH", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+-    .all { !localProps[it].isNullOrBlank() }
++    .all { !localProps.getProperty(it).isNullOrBlank() }
+ 
+ kotlin {
+     compilerOptions {
+@@ -87,10 +87,10 @@ android {
+ 
+     signingConfigs {
+         create("release") {
+-            storeFile     = localProps["KEYSTORE_PATH"]?.let { rootProject.file(it as String) }
+-            storePassword = localProps["KEYSTORE_PASSWORD"] as String?
+-            keyAlias      = localProps["KEY_ALIAS"] as String?
+-            keyPassword   = localProps["KEY_PASSWORD"] as String?
++            storeFile     = localProps.getProperty("KEYSTORE_PATH")?.let { rootProject.file(it) }
++            storePassword = localProps.getProperty("KEYSTORE_PASSWORD")
++            keyAlias      = localProps.getProperty("KEY_ALIAS")
++            keyPassword   = localProps.getProperty("KEY_PASSWORD")
+         }
+     }
+ 
+diff --git a/app/src/main/java/zip/arcanum/MainActivity.kt b/app/src/main/java/zip/arcanum/MainActivity.kt
+index 1709164..7de39ca 100644
+--- a/app/src/main/java/zip/arcanum/MainActivity.kt
++++ b/app/src/main/java/zip/arcanum/MainActivity.kt
+@@ -213,14 +213,14 @@ class MainActivity : AppCompatActivity() {
+                 setOnClickListener { runCatching { onClick() } }
+             }
+ 
+-        root.addView(makeBtn("复制全部日志")) {
++        root.addView(makeBtn("复制全部日志") {
+             runCatching {
+                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                 cm.setPrimaryClip(ClipData.newPlainText("arcanum_crash", report))
+                 Toast.makeText(this, "已复制全部日志", Toast.LENGTH_LONG).show()
+             }
+         })
+-        root.addView(makeBtn("导出日志 ZIP 文件（保存到本机）")) {
++        root.addView(makeBtn("导出日志 ZIP 文件（保存到本机）") {
+             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                 addCategory(Intent.CATEGORY_OPENABLE)
+                 type = "application/zip"
+@@ -232,14 +232,14 @@ class MainActivity : AppCompatActivity() {
+                 Toast.makeText(this, "无法打开系统保存窗口：${e.message}", Toast.LENGTH_LONG).show()
+             }
+         })
+-        root.addView(makeBtn("安全模式进入（暂不自动建库，可手动打开）")) {
++        root.addView(makeBtn("安全模式进入（暂不自动建库，可手动打开）") {
+             getSharedPreferences("makima_simple_state", Context.MODE_PRIVATE)
+                 .edit().putBoolean("safe_mode", true).commit()
+             StartupDiagnostics.clearCrashReports(this)
+             StartupDiagnostics.markCleanSkip(this)
+             recreate()
+         })
+-        root.addView(makeBtn("清除异常记录并正常重进相册")) {
++        root.addView(makeBtn("清除异常记录并正常重进相册") {
+             getSharedPreferences("makima_simple_state", Context.MODE_PRIVATE)
+                 .edit().putBoolean("safe_mode", false).commit()
+             StartupDiagnostics.clearCrashReports(this)
+             StartupDiagnostics.markCleanSkip(this)
+             recreate()
+         })
+diff --git a/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt b/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
+index 9cce46a..ee32e9c 100644
+--- a/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
++++ b/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
+@@ -327,7 +327,7 @@ class DouyinViewModel @Inject constructor(
+                 while (offset < file.size) {
+                     val want = minOf(1024 * 1024L, file.size - offset).toInt()
+                     val chunk = engine.readFile(handle, "/" + file.relativePath.trimStart('/'), offset, want)
+-                    if (chunk.isNullOrEmpty()) throw IOException("分享读取加密文件中断 pos=$offset")
++                    if (chunk == null || chunk.isEmpty()) throw IOException("分享读取加密文件中断 pos=$offset")
+                     os.write(chunk)
+                     offset += chunk.size
+                 }
+diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/EncryptedDataSource.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/EncryptedDataSource.kt
+index 25c33db..b13da30 100644
+--- a/app/src/main/java/zip/arcanum/arcanum/gallery/EncryptedDataSource.kt
++++ b/app/src/main/java/zip/arcanum/arcanum/gallery/EncryptedDataSource.kt
+@@ -34,7 +34,7 @@ class EncryptedDataSource(
+         // native readFile 在打开失败/seek 失败/内存不足时返回 0 长度数组、读盘错误返回 null，
+         // 这些都不是 EOF。以前把它当 EOF 返回，会让播放器把半截或坏文件当正常播完。
+         val chunk = engine.readFile(handle, filePath, position, toRead)
+-        if (chunk.isNullOrEmpty()) {
++        if (chunk == null || chunk.isEmpty()) {
+             throw java.io.IOException(
+                 "加密卷读取失败 path=$filePath pos=$position want=$toRead"
+             )
+diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt
+index c1072b9..07f5382 100644
+--- a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt
++++ b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt
+@@ -539,7 +539,7 @@ class PhotoViewerViewModel @Inject constructor(
+                         handle, file.relativePath, offset,
+                         minOf(1024 * 1024L, file.size - offset).toInt()
+                     )
+-                    if (chunk.isNullOrEmpty()) throw java.io.IOException("share read failed at $offset")
++                    if (chunk == null || chunk.isEmpty()) throw java.io.IOException("share read failed at $offset")
+                     os.write(chunk)
+                     offset += chunk.size
+                 }
+diff --git a/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt b/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
+index 16df078..dee2202 100644
+--- a/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
++++ b/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
+@@ -291,6 +291,7 @@ fun ContainerScreen(
+                                 }
+                             }
+                     }
++                    }
+                 }
+ 
+                 // Floating bottom bar
+diff --git a/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt b/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt
+index 141430b..4afc253 100644
+--- a/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt
++++ b/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt
+@@ -118,7 +118,7 @@ object StartupDiagnostics {
+         val text = buildString {
+             appendLine("=== Arcanum crash ===")
+             appendLine(meta(context))
+-            appendLine("time: $timestamp()")
++            appendLine("time: ${timestamp()}")
+             appendLine("thread: ${thread.name}")
+             appendLine()
+             append(Log.getStackTraceString(throwable))
+@@ -134,7 +134,7 @@ object StartupDiagnostics {
+             val text = buildString {
+                 appendLine("=== Arcanum caught fatal error ($tag) ===")
+                 appendLine(meta(context))
+-                appendLine("time: $timestamp()")
++                appendLine("time: ${timestamp()}")
+                 appendLine()
+                 append(Log.getStackTraceString(throwable))
+             }

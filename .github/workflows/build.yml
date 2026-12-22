@@ -30,7 +30,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Download fixed source zip and verify hash
+      - name: Download fixed source zip and apply verified patch
         run: |
           set -euxo pipefail
           curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$SOURCE_ZIP_URL" -o handoff.zip
@@ -38,11 +38,11 @@ jobs:
           unzip -q handoff.zip -d unpack
           SRC_DIR="unpack/arcanum-fix1-build-handoff/source"
           cp -r "$SRC_DIR" ./project
-          if [ -d overrides ]; then
-            cp -r overrides/. project/
-            echo "Applied CI overrides from overrides/"
-          fi
           chmod +x project/gradlew
+          cd project
+          git apply ../ci-changes.patch
+          sha256sum -c ../ci-changes.sha256
+          cd ..
           ls -la project
 
       - name: Install Android SDK packages
