@@ -32,17 +32,18 @@ jobs:
 
       - name: Download fixed source zip and apply verified patch
         run: |
-          set -euxo pipefail
+          set -uxo pipefail
+          exec > >(tee setup-log.txt) 2>&1
+          set -e
           curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$SOURCE_ZIP_URL" -o handoff.zip
           echo "$SOURCE_ZIP_SHA256  handoff.zip" | sha256sum -c -
           unzip -q handoff.zip -d unpack
           SRC_DIR="unpack/arcanum-fix1-build-handoff/source"
           cp -r "$SRC_DIR" ./project
           chmod +x project/gradlew
-          cd project
-          git apply ../ci-changes.patch
-          sha256sum -c ../ci-changes.sha256
-          cd ..
+          git apply --check --directory=project ci-changes.patch
+          git apply --directory=project ci-changes.patch
+          (cd project && sha256sum -c ci-changes.sha256)
           ls -la project
 
       - name: Install Android SDK packages

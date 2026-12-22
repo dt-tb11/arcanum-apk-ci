@@ -6,7 +6,7 @@ if out.exists():
     shutil.rmtree(out)
 out.mkdir()
 
-logs = ['build-log.txt', 'sdk-log.txt']
+logs = ['setup-log.txt', 'build-log.txt', 'sdk-log.txt']
 for lg in logs:
     p = root / lg
     if p.exists():
@@ -115,7 +115,7 @@ with zipfile.ZipFile(tzip, 'w', zipfile.ZIP_DEFLATED) as z:
         z.write(td, td.relative_to(root).as_posix())
     for rd in root.glob('project/app/build/reports/tests/**/*.html'):
         z.write(rd, rd.relative_to(root).as_posix())
-    if tzip.stat().st_size == 22:
-        tzip.unlink()
+if tzip.exists() and tzip.stat().st_size == 22:
+    tzip.unlink()
 
 print('\n'.join(lines[:40]))
