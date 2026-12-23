@@ -21,6 +21,8 @@ jobs:
       SOURCE_ZIP_SHA256: 71d07e2d661e5cb185dc98b64d88f359475db255be8d9503b1470cf21f34dc67
       FIX10_TAR_URL: https://aka.doubaocdn.com/s/BLq8ysRUFJ
       FIX10_TAR_SHA256: eb9fad95af8fe6085ab16466b79834e2b4f22e1d6bfc2beba27b5a3a67fb4f14
+      FIX11_TAR_URL: https://aka.doubaocdn.com/s/qos8FQL1dU
+      FIX11_TAR_SHA256: 1b289413a4d453324a74013217d52060967dffa258bbb860aea72df3b7ffefcb
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -57,6 +59,18 @@ jobs:
           grep -n 'versionCode\|versionName' project/app/build.gradle.kts | head -3
           cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt app/src/main/java/zip/arcanum/arcanum/files/pdf/PdfViewerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/AudioPlayerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/MediaViewerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/TrackInfoScreen.kt app/src/main/java/zip/arcanum/core/components/ZoomableBitmapViewer.kt
 
+      - name: Apply fix11 source overlay
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX11_TAR_URL" -o fix11-overlay.tar.gz
+          echo "$FIX11_TAR_SHA256  fix11-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix11-overlay.tar.gz -C project
+          grep -n 'versionCode\|versionName' project/app/build.gradle.kts | head -3
+          test -f project/app/src/main/java/zip/arcanum/arcanum/recycle/RecycleBinManager.kt
+          test -f project/app/src/main/java/zip/arcanum/core/database/dao/RecycleBinDao.kt
+          test -f project/app/src/main/java/zip/arcanum/settings/DouyinBoardSettingsScreen.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/recycle/RecycleBinManager.kt app/src/main/java/zip/arcanum/arcanum/recycle/ui/RecycleBinScreen.kt app/src/main/java/zip/arcanum/arcanum/recycle/ui/RecycleBinViewModel.kt app/src/main/java/zip/arcanum/core/database/AppDatabase.kt app/src/main/java/zip/arcanum/core/database/dao/MediaFileDao.kt app/src/main/java/zip/arcanum/core/database/entities/RecycleItemEntity.kt app/src/main/java/zip/arcanum/settings/DouyinBoardSettingsScreen.kt
+
       - name: Install Android SDK packages
         run: |
           set -uo pipefail
@@ -87,6 +101,9 @@ jobs:
           base64 -d ci-debug.keystore.b64 > "$HOME/.android/debug.keystore"
           rm -f "$HOME/.android/debug.keystore.lock"
           sha256sum "$HOME/.android/debug.keystore"
+          # AGP ignored $HOME/.android/debug.keystore on this runner (signer cert changed every
+          # run). Drive the app's own release signingConfig from local.properties instead, so
+          # every CI APK carries the same fixed test cert (54:DF:F1:23:...).
           cp "$HOME/.android/debug.keystore" project/ci-test.keystore
           sha256sum project/ci-test.keystore
           grep -q '^sdk.dir=' project/local.properties || echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> project/local.properties
