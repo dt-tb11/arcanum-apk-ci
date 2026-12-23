@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 413a962..404ec10 100644
+index 413a962..51a1379 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -16,7 +16,7 @@ val localProps = Properties().apply {
@@ -17,8 +17,8 @@ index 413a962..404ec10 100644
          targetSdk = 36
 -        versionCode = 19
 -        versionName = "1.7.1-simple5-fix1"
-+        versionCode = 21
-+        versionName = "1.7.1-simple5-fix3"
++        versionCode = 22
++        versionName = "1.7.1-simple5-fix4"
  
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
  
@@ -139,6 +139,47 @@ index 16df078..dee2202 100644
                  }
  
                  // Floating bottom bar
+diff --git a/app/src/main/java/zip/arcanum/core/navigation/SimpleHome.kt b/app/src/main/java/zip/arcanum/core/navigation/SimpleHome.kt
+index 75f9d7f..042e309 100644
+--- a/app/src/main/java/zip/arcanum/core/navigation/SimpleHome.kt
++++ b/app/src/main/java/zip/arcanum/core/navigation/SimpleHome.kt
+@@ -62,18 +62,22 @@ class SimpleHomeViewModel @Inject constructor(
+     private val _state = MutableStateFlow<State>(State.Loading)
+     val state: StateFlow<State> = _state.asStateFlow()
+ 
++    /** 是否已有一个 open() 请求在跑（初始状态本身就是 Loading，不能拿 Loading 当“在跑”的判断）。 */
++    private var opening = false
++
+     fun showSafeModeIdle() {
+         if (_state.value !is State.Ready) _state.value = State.SafeModeIdle
+     }
+ 
+     fun open(password: String? = null) {
+-        if (_state.value is State.Ready || _state.value is State.Loading) return
++        if (_state.value is State.Ready || opening) return
++        opening = true
+         _state.value = State.Loading
+         viewModelScope.launch {
+-            _state.value = try {
++            try {
+                 val id = if (password.isNullOrBlank()) simpleVault.ensureOpen()
+                          else simpleVault.openWithPassword(password)
+-                State.Ready(id)
++                _state.value = State.Ready(id)
+             } catch (e: CancellationException) {
+                 throw e
+             } catch (e: Throwable) {
+@@ -81,7 +85,9 @@ class SimpleHomeViewModel @Inject constructor(
+                     appContext,
+                     "SimpleHome caught open error: ${e.javaClass.simpleName} ${e.message}"
+                 )
+-                State.Error(e.message ?: "相册打开失败（${e.javaClass.simpleName}），请重试")
++                _state.value = State.Error(e.message ?: "相册打开失败（${e.javaClass.simpleName}），请重试")
++            } finally {
++                opening = false
+             }
+         }
+     }
 diff --git a/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt b/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt
 index 141430b..dfaac68 100644
 --- a/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt
