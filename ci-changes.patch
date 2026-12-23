@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 413a962..51a1379 100644
+index 413a962..a36dafc 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -16,7 +16,7 @@ val localProps = Properties().apply {
@@ -17,8 +17,8 @@ index 413a962..51a1379 100644
          targetSdk = 36
 -        versionCode = 19
 -        versionName = "1.7.1-simple5-fix1"
-+        versionCode = 22
-+        versionName = "1.7.1-simple5-fix4"
++        versionCode = 23
++        versionName = "1.7.1-simple5-fix5"
  
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
  
@@ -88,11 +88,120 @@ index 1709164..7de39ca 100644
              getSharedPreferences("makima_simple_state", Context.MODE_PRIVATE)
                  .edit().putBoolean("safe_mode", false).commit()
              StartupDiagnostics.clearCrashReports(this)
+diff --git a/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt b/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt
+index d859d71..a93aaae 100644
+--- a/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt
++++ b/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt
+@@ -49,6 +49,8 @@ import androidx.compose.material3.OutlinedButton
+ import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Slider
+ import androidx.compose.material3.SliderDefaults
++import androidx.compose.material3.Switch
++import androidx.compose.material3.SwitchDefaults
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TextButton
+ import androidx.compose.runtime.Composable
+@@ -65,6 +67,7 @@ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
++import androidx.compose.ui.draw.scale
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.input.pointer.pointerInput
+ import androidx.compose.ui.platform.LocalContext
+@@ -106,6 +109,7 @@ fun DouyinScreen(
+     val context = LocalContext.current
+     val scope = rememberCoroutineScope()
+     val state by viewModel.state.collectAsState()
++    val cropFill = state.cropFill
+ 
+     LaunchedEffect(containerId) { viewModel.start(containerId) }
+ 
+@@ -294,8 +298,9 @@ fun DouyinScreen(
+                             },
+                             update = { view ->
+                                 if (view.player !== player) view.player = player
+-                                // 竖版铺满裁切，横版完整显示
+-                                view.resizeMode = if (videoAspect in 0.01f..1f)
++                                // 「裁剪适配」开关关闭（默认）：一律完整等比显示、黑底居中，不裁掉画面（模仿抖音不裁切的处理）；
++                                // 打开后才按旧规则铺满：竖版裁切铺满，横版仍完整显示。
++                                view.resizeMode = if (cropFill && videoAspect in 0.01f..1f)
+                                     AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                 else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                             },
+@@ -466,11 +471,33 @@ fun DouyinScreen(
+                 .statusBarsPadding().padding(top = 10.dp, start = 16.dp, end = 8.dp),
+             verticalAlignment = Alignment.CenterVertically
+         ) {
++            // 裁剪适配开关：默认关 = 完整画面不裁切；打开 = 竖版铺满裁切
++            Row(
++                Modifier.clip(RoundedCornerShape(16.dp))
++                    .background(Color.Black.copy(alpha = 0.4f))
++                    .clickable { viewModel.setCropFill(!cropFill) }
++                    .padding(start = 10.dp, end = 4.dp),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Text("裁剪适配", color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp)
++                Switch(
++                    checked = cropFill,
++                    onCheckedChange = { viewModel.setCropFill(it) },
++                    modifier = Modifier.scale(0.62f),
++                    colors = SwitchDefaults.colors(
++                        checkedThumbColor = Color.White,
++                        checkedTrackColor = Color(0xFFFE2C55),
++                        uncheckedThumbColor = Color(0xFFA0A0A0),
++                        uncheckedTrackColor = Color(0x44FFFFFF),
++                        uncheckedBorderColor = Color.Transparent
++                    )
++                )
++            }
+             Spacer(Modifier.weight(1f))
+             TopTab("关注", mode == FeedMode.FOLLOWING && bloggerFilter == null) {
+                 mode = FeedMode.FOLLOWING; bloggerFilter = null; startFileId = null; jumpNonce++
+             }
+-            Spacer(Modifier.width(26.dp))
++            Spacer(Modifier.width(22.dp))
+             TopTab("推荐", mode == FeedMode.RECOMMEND && bloggerFilter == null) {
+                 mode = FeedMode.RECOMMEND; bloggerFilter = null; startFileId = null; jumpNonce++
+             }
 diff --git a/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt b/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
-index 9cce46a..ee32e9c 100644
+index 9cce46a..9dd4d65 100644
 --- a/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
 +++ b/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
-@@ -327,7 +327,7 @@ class DouyinViewModel @Inject constructor(
+@@ -103,7 +103,9 @@ class DouyinViewModel @Inject constructor(
+         val importDone: Int = 0,
+         val importTotal: Int = 0,
+         val importCurrentName: String = "",
+-        val message: String? = null
++        val message: String? = null,
++        /** 抖音视频「裁剪适配」开关：默认关，视频完整等比显示不裁切；打开才铺满裁切。 */
++        val cropFill: Boolean = false
+     )
+ 
+     private val _state = MutableStateFlow(UiState())
+@@ -122,7 +124,8 @@ class DouyinViewModel @Inject constructor(
+         _state.update {
+             it.copy(
+                 likedIds = prefs.getStringSet("liked_$cid", emptySet()) ?: emptySet(),
+-                followedBloggers = prefs.getStringSet("followed_$cid", emptySet()) ?: emptySet()
++                followedBloggers = prefs.getStringSet("followed_$cid", emptySet()) ?: emptySet(),
++                cropFill = prefs.getBoolean("crop_fill", false)
+             )
+         }
+         videosJob = viewModelScope.launch {
+@@ -148,6 +151,11 @@ class DouyinViewModel @Inject constructor(
+         _state.update { it.copy(likedIds = next) }
+     }
+ 
++    fun setCropFill(enabled: Boolean) {
++        prefs.edit().putBoolean("crop_fill", enabled).apply()
++        _state.update { it.copy(cropFill = enabled) }
++    }
++
+     fun toggleFollow(blogger: String) {
+         val cur = _state.value.followedBloggers
+         val next = if (blogger in cur) cur - blogger else cur + blogger
+@@ -327,7 +335,7 @@ class DouyinViewModel @Inject constructor(
                  while (offset < file.size) {
                      val want = minOf(1024 * 1024L, file.size - offset).toInt()
                      val chunk = engine.readFile(handle, "/" + file.relativePath.trimStart('/'), offset, want)
@@ -114,6 +223,130 @@ index 25c33db..b13da30 100644
              throw java.io.IOException(
                  "加密卷读取失败 path=$filePath pos=$position want=$toRead"
              )
+diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt
+index 2d59749..644920c 100644
+--- a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt
++++ b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt
+@@ -150,10 +150,8 @@ fun GalleryScreen(
+             sheetState       = sortSheetState
+         ) {
+             GalleryOptionsSheet(
+-                filter      = uiState.selectedFilter,
+                 sortBy      = uiState.sortBy,
+                 ascending   = uiState.sortAscending,
+-                onFilter    = { viewModel.setFilter(it) },
+                 onSortBy    = { viewModel.setSortBy(it) },
+                 onToggleDir = viewModel::toggleSortDirection
+             )
+@@ -951,10 +949,8 @@ private fun formatDuration(ms: Long): String {
+  */
+ @Composable
+ private fun GalleryOptionsSheet(
+-    filter: GalleryViewModel.MediaFilter,
+     sortBy: GalleryViewModel.SortBy,
+     ascending: Boolean,
+-    onFilter: (GalleryViewModel.MediaFilter) -> Unit,
+     onSortBy: (GalleryViewModel.SortBy) -> Unit,
+     onToggleDir: () -> Unit
+ ) {
+@@ -963,35 +959,11 @@ private fun GalleryOptionsSheet(
+             .padding(bottom = 32.dp)
+             .verticalScroll(rememberScrollState())
+     ) {
+-        Text(
+-            text     = stringResource(R.string.gallery_show_title),
+-            style    = MaterialTheme.typography.titleMedium,
+-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+-        )
+-        GalleryViewModel.MediaFilter.entries.forEach { option ->
+-            Row(
+-                modifier          = Modifier
+-                    .fillMaxWidth()
+-                    .clickable { onFilter(option) }
+-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+-                verticalAlignment = Alignment.CenterVertically
+-            ) {
+-                RadioButton(selected = filter == option, onClick = { onFilter(option) })
+-                Text(
+-                    when (option) {
+-                        GalleryViewModel.MediaFilter.ALL    -> stringResource(R.string.gallery_filter_all)
+-                        GalleryViewModel.MediaFilter.PHOTOS -> stringResource(R.string.gallery_filter_photos)
+-                        GalleryViewModel.MediaFilter.VIDEOS -> stringResource(R.string.gallery_filter_videos)
+-                    },
+-                    style = MaterialTheme.typography.bodyLarge
+-                )
+-            }
+-        }
+-
++        // 相册只放图集（图片），不再有“全部/照片/视频”筛选；视频在抖音页。
+         Text(
+             text     = stringResource(R.string.files_sort_title),
+             style    = MaterialTheme.typography.titleMedium,
+-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
++            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+         )
+         val options = listOf(
+             GalleryViewModel.SortBy.NAME to stringResource(R.string.files_sort_name),
+diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt
+index 57310cd..3beb3b8 100644
+--- a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt
++++ b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt
+@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.asStateFlow
+ import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.flow.map
+ import kotlinx.coroutines.flow.update
+ import kotlinx.coroutines.Job
+ import kotlinx.coroutines.launch
+@@ -202,7 +203,7 @@ class GalleryViewModel @Inject constructor(
+     }
+ 
+     private suspend fun refreshMedia(containerId: String) {
+-        val files = mediaFileDao.getAllForContainerOnce(containerId)
++        val files = galleryImages(mediaFileDao.getAllForContainerOnce(containerId))
+         _allFiles.value = files
+         val groups = visible(files)
+         _uiState.update {
+@@ -233,7 +234,7 @@ class GalleryViewModel @Inject constructor(
+ 
+         viewModelScope.launch(Dispatchers.Default) {
+             combine(
+-                mediaFileDao.getMediaForContainer(containerId),
++                mediaFileDao.getMediaForContainer(containerId).map { galleryImages(it) },
+                 _filter,
+                 _folderFilter,
+                 vaultNameFlow
+@@ -276,7 +277,7 @@ class GalleryViewModel @Inject constructor(
+                         scanProgress    = progress.scannedFiles,
+                         scanTotal       = progress.totalFound,
+                         currentScanPath = progress.currentPath,
+-                        isEmpty         = progress.isComplete && progress.mediaFiles.isEmpty()
++                        isEmpty         = progress.isComplete && galleryImages(progress.mediaFiles).isEmpty()
+                     )
+                 }
+             }
+@@ -516,10 +517,17 @@ class GalleryViewModel @Inject constructor(
+ 
+     // ── Grouping ──────────────────────────────────────────────────────────────
+ 
++    /**
++     * 相册（图集）只收图片；视频归抖音页（用户自己导入的博主视频），两边分开。
++     * 索引里仍然保留视频行，抖音页照常从 media_files 里按 VIDEO 读取，这里只是在相册展示前滤掉。
++     */
++    private fun galleryImages(files: List<MediaFileEntity>) =
++        files.filter { it.fileType == MediaFileType.IMAGE }
++
+     private fun applyFilter(files: List<MediaFileEntity>, filter: MediaFilter) = when (filter) {
+-        MediaFilter.ALL    -> files.filter { it.fileType != MediaFileType.AUDIO }
+-        MediaFilter.PHOTOS -> files.filter { it.fileType == MediaFileType.IMAGE }
+-        MediaFilter.VIDEOS -> files.filter { it.fileType == MediaFileType.VIDEO }
++        MediaFilter.ALL    -> galleryImages(files)
++        MediaFilter.PHOTOS -> galleryImages(files)
++        MediaFilter.VIDEOS -> emptyList()
+     }
+ 
+     /**
 diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt
 index c1072b9..07f5382 100644
 --- a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt
