@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 413a962..a36dafc 100644
+index 413a962..5be829c 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -16,7 +16,7 @@ val localProps = Properties().apply {
@@ -17,8 +17,8 @@ index 413a962..a36dafc 100644
          targetSdk = 36
 -        versionCode = 19
 -        versionName = "1.7.1-simple5-fix1"
-+        versionCode = 23
-+        versionName = "1.7.1-simple5-fix5"
++        versionCode = 24
++        versionName = "1.7.1-simple5-fix6"
  
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
  
@@ -224,129 +224,208 @@ index 25c33db..b13da30 100644
                  "加密卷读取失败 path=$filePath pos=$position want=$toRead"
              )
 diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt
-index 2d59749..644920c 100644
+index 2d59749..623576d 100644
 --- a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt
 +++ b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt
-@@ -150,10 +150,8 @@ fun GalleryScreen(
-             sheetState       = sortSheetState
-         ) {
-             GalleryOptionsSheet(
--                filter      = uiState.selectedFilter,
-                 sortBy      = uiState.sortBy,
-                 ascending   = uiState.sortAscending,
--                onFilter    = { viewModel.setFilter(it) },
-                 onSortBy    = { viewModel.setSortBy(it) },
-                 onToggleDir = viewModel::toggleSortDirection
-             )
-@@ -951,10 +949,8 @@ private fun formatDuration(ms: Long): String {
-  */
+@@ -58,6 +58,7 @@ import androidx.compose.foundation.lazy.items
+ import androidx.compose.material.icons.outlined.PhotoLibrary
+ import androidx.compose.ui.platform.LocalConfiguration
+ import androidx.compose.foundation.layout.heightIn
++import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.text.style.TextOverflow
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.layout.fillMaxHeight
+@@ -101,6 +102,7 @@ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.Dp
+ import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
+ import androidx.hilt.navigation.compose.hiltViewModel
+ import zip.arcanum.R
+ import zip.arcanum.core.components.AppDialog
+@@ -187,6 +189,15 @@ fun GalleryScreen(
+     BackHandler(enabled = selectionMode || uiState.isSearchActive) {
+         if (selectionMode) viewModel.clearSelection() else viewModel.setSearchActive(false)
+     }
++    // 进了某个图集（文件夹）后，返回先回到「图集卡片」首页，而不是直接退出相册。
++    val openAlbumPath = uiState.folderFilter.singleOrNull()
++    BackHandler(enabled = openAlbumPath != null && !selectionMode && !uiState.isSearchActive) {
++        viewModel.showAllFolders()
++    }
++    val openAlbumName: String? = openAlbumPath?.let { p ->
++        uiState.folders.firstOrNull { it.path == p }?.name
++            ?: p.substringAfterLast('/').ifEmpty { null }
++    }
+ 
+     val isPreloading = containerId != null
+             && preloadState.isRunning
+@@ -218,6 +229,7 @@ fun GalleryScreen(
+         Scaffold(
+             topBar = {
+                 GalleryTopBar(
++                    albumName        = openAlbumName,
+                     isSearchActive   = uiState.isSearchActive,
+                     searchQuery      = uiState.searchQuery,
+                     selectionMode    = selectionMode,
+@@ -282,6 +294,7 @@ fun GalleryScreen(
+ @OptIn(ExperimentalMaterial3Api::class)
  @Composable
- private fun GalleryOptionsSheet(
--    filter: GalleryViewModel.MediaFilter,
-     sortBy: GalleryViewModel.SortBy,
-     ascending: Boolean,
--    onFilter: (GalleryViewModel.MediaFilter) -> Unit,
-     onSortBy: (GalleryViewModel.SortBy) -> Unit,
-     onToggleDir: () -> Unit
- ) {
-@@ -963,35 +959,11 @@ private fun GalleryOptionsSheet(
-             .padding(bottom = 32.dp)
-             .verticalScroll(rememberScrollState())
-     ) {
--        Text(
--            text     = stringResource(R.string.gallery_show_title),
--            style    = MaterialTheme.typography.titleMedium,
--            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
--        )
--        GalleryViewModel.MediaFilter.entries.forEach { option ->
--            Row(
--                modifier          = Modifier
--                    .fillMaxWidth()
--                    .clickable { onFilter(option) }
--                    .padding(horizontal = 16.dp, vertical = 4.dp),
--                verticalAlignment = Alignment.CenterVertically
--            ) {
--                RadioButton(selected = filter == option, onClick = { onFilter(option) })
--                Text(
--                    when (option) {
--                        GalleryViewModel.MediaFilter.ALL    -> stringResource(R.string.gallery_filter_all)
--                        GalleryViewModel.MediaFilter.PHOTOS -> stringResource(R.string.gallery_filter_photos)
--                        GalleryViewModel.MediaFilter.VIDEOS -> stringResource(R.string.gallery_filter_videos)
--                    },
--                    style = MaterialTheme.typography.bodyLarge
--                )
--            }
--        }
--
-+        // 相册只放图集（图片），不再有“全部/照片/视频”筛选；视频在抖音页。
-         Text(
-             text     = stringResource(R.string.files_sort_title),
-             style    = MaterialTheme.typography.titleMedium,
--            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
-+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
-         )
-         val options = listOf(
-             GalleryViewModel.SortBy.NAME to stringResource(R.string.files_sort_name),
-diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt
-index 57310cd..3beb3b8 100644
---- a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt
-+++ b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt
-@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
- import kotlinx.coroutines.flow.asStateFlow
- import kotlinx.coroutines.flow.combine
- import kotlinx.coroutines.flow.first
-+import kotlinx.coroutines.flow.map
- import kotlinx.coroutines.flow.update
- import kotlinx.coroutines.Job
- import kotlinx.coroutines.launch
-@@ -202,7 +203,7 @@ class GalleryViewModel @Inject constructor(
-     }
- 
-     private suspend fun refreshMedia(containerId: String) {
--        val files = mediaFileDao.getAllForContainerOnce(containerId)
-+        val files = galleryImages(mediaFileDao.getAllForContainerOnce(containerId))
-         _allFiles.value = files
-         val groups = visible(files)
-         _uiState.update {
-@@ -233,7 +234,7 @@ class GalleryViewModel @Inject constructor(
- 
-         viewModelScope.launch(Dispatchers.Default) {
-             combine(
--                mediaFileDao.getMediaForContainer(containerId),
-+                mediaFileDao.getMediaForContainer(containerId).map { galleryImages(it) },
-                 _filter,
-                 _folderFilter,
-                 vaultNameFlow
-@@ -276,7 +277,7 @@ class GalleryViewModel @Inject constructor(
-                         scanProgress    = progress.scannedFiles,
-                         scanTotal       = progress.totalFound,
-                         currentScanPath = progress.currentPath,
--                        isEmpty         = progress.isComplete && progress.mediaFiles.isEmpty()
-+                        isEmpty         = progress.isComplete && galleryImages(progress.mediaFiles).isEmpty()
-                     )
+ private fun GalleryTopBar(
++    albumName: String? = null,
+     isSearchActive: Boolean,
+     searchQuery: String,
+     selectionMode: Boolean,
+@@ -338,7 +351,7 @@ private fun GalleryTopBar(
                  }
-             }
-@@ -516,10 +517,17 @@ class GalleryViewModel @Inject constructor(
- 
-     // ── Grouping ──────────────────────────────────────────────────────────────
- 
-+    /**
-+     * 相册（图集）只收图片；视频归抖音页（用户自己导入的博主视频），两边分开。
-+     * 索引里仍然保留视频行，抖音页照常从 media_files 里按 VIDEO 读取，这里只是在相册展示前滤掉。
-+     */
-+    private fun galleryImages(files: List<MediaFileEntity>) =
-+        files.filter { it.fileType == MediaFileType.IMAGE }
+                 AnimatedVisibility(visible = !isSearchActive, enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.quick())) {
+                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+-                        Text(stringResource(R.string.gallery_title))
++                        Text(albumName ?: stringResource(R.string.gallery_title))
+                         if (isReadOnly) {
+                             Surface(shape = Corners.pill, color = MaterialTheme.colorScheme.primary) {
+                                 Text(
+@@ -425,6 +438,22 @@ private fun GalleryContent(
+      * visible cells too, and gives every photograph a key of its own, which is what
+      * animateItem needs.
+      */
++    // 相册首页：按文件夹（图集）卡片分类展示；点进某个图集才看里面的照片和视频。
++    // 搜索时仍然直接给平铺结果，点搜索到的文件夹也会进入该图集的网格。
++    val inAlbum = uiState.folderFilter.isNotEmpty()
++    val searching = uiState.isSearchActive || uiState.searchQuery.isNotBlank()
++    if (!inAlbum && !searching) {
++        AlbumCardsView(
++            folders            = uiState.folders,
++            thumbnails         = thumbnails,
++            innerPadding       = innerPadding,
++            bottomPadding      = bottomPadding,
++            onThumbnailRequest = onThumbnailRequest,
++            onOpenFolder       = onOpenFolder
++        )
++        return
++    }
 +
-     private fun applyFilter(files: List<MediaFileEntity>, filter: MediaFilter) = when (filter) {
--        MediaFilter.ALL    -> files.filter { it.fileType != MediaFileType.AUDIO }
--        MediaFilter.PHOTOS -> files.filter { it.fileType == MediaFileType.IMAGE }
--        MediaFilter.VIDEOS -> files.filter { it.fileType == MediaFileType.VIDEO }
-+        MediaFilter.ALL    -> galleryImages(files)
-+        MediaFilter.PHOTOS -> galleryImages(files)
-+        MediaFilter.VIDEOS -> emptyList()
-     }
+     val context = LocalContext.current
+     val grouped = uiState.sortBy == GalleryViewModel.SortBy.DATE
+     val leadingItems = (if (uiState.isScanning) 1 else 0) + (if (isPreloading) 1 else 0) +
+@@ -723,6 +752,118 @@ private fun SelectionCircle(
  
-     /**
+ // ── Day photo grid ────────────────────────────────────────────────────────────
+ 
++// ── 图集（相册文件夹）卡片首页 ────────────────────────────────────────────────
++
++/**
++ * 相册 tab 的首页：像系统相册「更多图集」那样，每个文件夹一张卡片
++ * （封面 + 名字 + 数量），点进去才是该文件夹里照片和视频的网格。
++ */
++@Composable
++private fun AlbumCardsView(
++    folders: List<GalleryViewModel.MediaFolder>,
++    thumbnails: Map<String, android.graphics.Bitmap?>,
++    innerPadding: PaddingValues,
++    bottomPadding: Dp,
++    onThumbnailRequest: (MediaFileEntity) -> Unit,
++    onOpenFolder: (String) -> Unit
++) {
++    if (folders.isEmpty()) {
++        EmptyStateView(
++            title     = stringResource(R.string.gallery_empty_title),
++            subtitle  = stringResource(R.string.gallery_empty_subtitle),
++            hero      = Hero.GHOST,
++            modifier  = Modifier
++                .fillMaxSize()
++                .padding(innerPadding)
++                .padding(bottom = bottomPadding)
++        )
++        return
++    }
++    LazyVerticalGrid(
++        columns = GridCells.Fixed(3),
++        contentPadding = PaddingValues(
++            start = 14.dp,
++            end = 14.dp,
++            top = innerPadding.calculateTopPadding() + 12.dp,
++            bottom = bottomPadding + 16.dp
++        ),
++        horizontalArrangement = Arrangement.spacedBy(14.dp),
++        verticalArrangement = Arrangement.spacedBy(20.dp),
++        modifier = Modifier.fillMaxSize()
++    ) {
++        items(folders, key = { "album_${it.path}" }) { folder ->
++            AlbumCard(
++                folder             = folder,
++                cover              = folder.covers.firstOrNull(),
++                coverBitmap        = folder.covers.firstOrNull()?.let { thumbnails[it.id] },
++                onThumbnailRequest = onThumbnailRequest,
++                onClick            = { onOpenFolder(folder.path) }
++            )
++        }
++    }
++}
++
++@Composable
++private fun AlbumCard(
++    folder: GalleryViewModel.MediaFolder,
++    cover: MediaFileEntity?,
++    coverBitmap: android.graphics.Bitmap?,
++    onThumbnailRequest: (MediaFileEntity) -> Unit,
++    onClick: () -> Unit
++) {
++    LaunchedEffect(cover?.id) { cover?.let(onThumbnailRequest) }
++    Column(
++        modifier = Modifier
++            .fillMaxWidth()
++            .clickable(onClick = onClick),
++        horizontalAlignment = Alignment.CenterHorizontally
++    ) {
++        Box(
++            modifier = Modifier
++                .fillMaxWidth()
++                .aspectRatio(1f)
++                .clip(RoundedCornerShape(16.dp))
++                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
++        ) {
++            if (coverBitmap != null) {
++                Image(
++                    bitmap             = coverBitmap.asImageBitmap(),
++                    contentDescription = folder.name,
++                    contentScale       = ContentScale.Crop,
++                    modifier           = Modifier.fillMaxSize()
++                )
++            } else {
++                Box(Modifier.fillMaxSize().background(shimmerBrush()))
++            }
++            if (cover != null && cover.fileType == MediaFileType.VIDEO) {
++                Icon(
++                    imageVector        = Icons.Filled.PlayCircle,
++                    contentDescription = stringResource(R.string.gallery_cd_video),
++                    tint               = Color.White.copy(alpha = 0.9f),
++                    modifier           = Modifier.size(28.dp).align(Alignment.Center)
++                )
++            }
++        }
++        Spacer(Modifier.height(8.dp))
++        Text(
++            text       = folder.name,
++            color      = MaterialTheme.colorScheme.onSurface,
++            fontSize   = 15.sp,
++            fontWeight = FontWeight.SemiBold,
++            maxLines   = 1,
++            overflow   = TextOverflow.Ellipsis,
++            textAlign  = TextAlign.Center,
++            modifier   = Modifier.fillMaxWidth()
++        )
++        Spacer(Modifier.height(2.dp))
++        Text(
++            text     = folder.count.toString(),
++            color    = MaterialTheme.colorScheme.onSurfaceVariant,
++            fontSize = 12.sp
++        )
++    }
++}
++
+ // ── Media grid item ───────────────────────────────────────────────────────────
+ 
+ @OptIn(ExperimentalFoundationApi::class)
 diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt
 index c1072b9..07f5382 100644
 --- a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt
@@ -361,10 +440,34 @@ index c1072b9..07f5382 100644
                      offset += chunk.size
                  }
 diff --git a/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt b/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
-index 16df078..dee2202 100644
+index 16df078..3fd08e4 100644
 --- a/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
 +++ b/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
-@@ -291,6 +291,7 @@ fun ContainerScreen(
+@@ -187,6 +187,10 @@ fun ContainerScreen(
+             topBar = {
+                 when (selectedTab) {
+                     BottomNavItem.ContainerGallery.route -> GalleryTopBar(
++                        albumName        = galleryState.folderFilter.singleOrNull()?.let { p ->
++                            galleryState.folders.firstOrNull { it.path == p }?.name
++                                ?: p.substringAfterLast('/').ifEmpty { null }
++                        },
+                         isSearchActive   = galleryState.isSearchActive,
+                         searchQuery      = galleryState.searchQuery,
+                         selectionMode    = gallerySelectionMode,
+@@ -194,7 +198,11 @@ fun ContainerScreen(
+                         isReadOnly       = galleryState.isReadOnly,
+                         showResyncButton = galleryShowResync,
+                         scrollBehavior   = galleryScrollBehavior,
+-                        onBack           = onBack,
++                        onBack           = {
++                            // 在图集详情里：返回到相册首页的图集卡片；在首页：才退出相册
++                            if (galleryState.folderFilter.isNotEmpty()) galleryViewModel.showAllFolders()
++                            else onBack()
++                        },
+                         onSearchToggle   = { galleryViewModel.setSearchActive(!galleryState.isSearchActive) },
+                         onSearchChange   = { galleryViewModel.setSearchQuery(it) },
+                         onSearchClose    = { galleryViewModel.setSearchActive(false) },
+@@ -291,6 +299,7 @@ fun ContainerScreen(
                                  }
                              }
                      }
@@ -372,6 +475,23 @@ index 16df078..dee2202 100644
                  }
  
                  // Floating bottom bar
+@@ -364,6 +373,7 @@ private enum class GalleryTransfer { COPY, MOVE }
+ @OptIn(ExperimentalMaterial3Api::class)
+ @Composable
+ private fun GalleryTopBar(
++    albumName: String? = null,
+     isSearchActive: Boolean,
+     searchQuery: String,
+     selectionMode: Boolean,
+@@ -425,7 +435,7 @@ private fun GalleryTopBar(
+                             verticalAlignment     = Alignment.CenterVertically,
+                             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                         ) {
+-                            Text(stringResource(R.string.nav_gallery))
++                            Text(albumName ?: stringResource(R.string.nav_gallery))
+                             if (isReadOnly) {
+                                 Surface(
+                                     shape = Corners.pill,
 diff --git a/app/src/main/java/zip/arcanum/core/navigation/SimpleHome.kt b/app/src/main/java/zip/arcanum/core/navigation/SimpleHome.kt
 index 75f9d7f..042e309 100644
 --- a/app/src/main/java/zip/arcanum/core/navigation/SimpleHome.kt
