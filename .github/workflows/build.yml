@@ -1,4 +1,4 @@
-name: build-arcanum-fix1
+name: build-arcanum-fix12
 on:
   push:
     branches:
@@ -23,6 +23,8 @@ jobs:
       FIX10_TAR_SHA256: eb9fad95af8fe6085ab16466b79834e2b4f22e1d6bfc2beba27b5a3a67fb4f14
       FIX11_TAR_URL: https://aka.doubaocdn.com/s/HJqbeUqcaO
       FIX11_TAR_SHA256: 2714a0e3e870c54e2b39a85443dfff26140c1701013a5d62a192c01ccdb79828
+      FIX12_TAR_URL: https://aka.doubaocdn.com/s/kIZCEVCBv4
+      FIX12_TAR_SHA256: f9abacb82c2296fd207e09bfdd4a4ef26324ba860f8834776366d081b123474f
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -70,6 +72,18 @@ jobs:
           test -f project/app/src/main/java/zip/arcanum/core/database/dao/RecycleBinDao.kt
           test -f project/app/src/main/java/zip/arcanum/settings/DouyinBoardSettingsScreen.kt
           cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/recycle/RecycleBinManager.kt app/src/main/java/zip/arcanum/arcanum/recycle/ui/RecycleBinScreen.kt app/src/main/java/zip/arcanum/arcanum/recycle/ui/RecycleBinViewModel.kt app/src/main/java/zip/arcanum/core/database/AppDatabase.kt app/src/main/java/zip/arcanum/core/database/dao/MediaFileDao.kt app/src/main/java/zip/arcanum/core/database/entities/RecycleItemEntity.kt app/src/main/java/zip/arcanum/settings/DouyinBoardSettingsScreen.kt
+
+      - name: Apply fix12 source overlay
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX12_TAR_URL" -o fix12-overlay.tar.gz
+          echo "$FIX12_TAR_SHA256  fix12-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix12-overlay.tar.gz -C project
+          grep -n 'versionCode\|versionName' project/app/build.gradle.kts | head -3
+          test -f project/app/src/main/java/zip/arcanum/arcanum/recycle/RecycleBinManager.kt
+          test -f project/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt
+          test -f project/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/cpp/jni_files.cpp app/src/main/cpp/jni_ext4.cpp app/src/main/java/zip/arcanum/arcanum/recycle/RecycleBinManager.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt
 
       - name: Install Android SDK packages
         run: |
