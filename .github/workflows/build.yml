@@ -19,8 +19,8 @@ jobs:
     env:
       SOURCE_ZIP_URL: https://aka.doubaocdn.com/s/Hb2nJz521Y
       SOURCE_ZIP_SHA256: 71d07e2d661e5cb185dc98b64d88f359475db255be8d9503b1470cf21f34dc67
-      FIX8_TAR_URL: https://aka.doubaocdn.com/s/KqedJgOE4n
-      FIX8_TAR_SHA256: 92926e7c193504a76ae69a290026db3f77bfbe8bbff0050ccf051088cd4f3735
+      FIX10_TAR_URL: https://aka.doubaocdn.com/s/8cfDCpyDWx
+      FIX10_TAR_SHA256: 3cbd5af984f621de2d068a6866fc938fe0273de9b170c8a59a15816964734d7a
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -48,14 +48,14 @@ jobs:
           (cd project && sha256sum -c ../ci-changes.sha256)
           ls -la project
 
-      - name: Apply fix8 source overlay
+      - name: Apply fix10 source overlay
         run: |
           set -euxo pipefail
-          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX8_TAR_URL" -o fix8-overlay.tar.gz
-          echo "$FIX8_TAR_SHA256  fix8-overlay.tar.gz" | sha256sum -c -
-          tar -xzf fix8-overlay.tar.gz -C project
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX10_TAR_URL" -o fix10-overlay.tar.gz
+          echo "$FIX10_TAR_SHA256  fix10-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix10-overlay.tar.gz -C project
           grep -n 'versionCode\|versionName' project/app/build.gradle.kts | head -3
-          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt app/src/main/java/zip/arcanum/arcanum/files/pdf/PdfViewerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/AudioPlayerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/MediaViewerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/TrackInfoScreen.kt app/src/main/java/zip/arcanum/core/components/ZoomableBitmapViewer.kt
 
       - name: Install Android SDK packages
         run: |

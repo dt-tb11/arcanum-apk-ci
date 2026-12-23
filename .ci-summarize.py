@@ -29,7 +29,7 @@ log_text = log_path.read_text(errors='replace') if log_path.exists() else ''
 
 apk_infos = []
 for variant, p in apks:
-    dst_name = f'arcanum-simple5-fix8-fdroid-{variant}.apk'
+    dst_name = f'arcanum-simple5-fix10-fdroid-{variant}.apk'
     dst = out / dst_name
     shutil.copy2(p, dst)
     sha = hashlib.sha256(dst.read_bytes()).hexdigest()
@@ -109,13 +109,13 @@ lines.append('```\n' + '\n'.join(log_text.splitlines()[-120:]) + '\n```\n')
 
 (out / 'BUILD_SUMMARY.md').write_text('\n'.join(lines), encoding='utf-8')
 
-tzip = out / 'test-reports.zip'
-with zipfile.ZipFile(tzip, 'w', zipfile.ZIP_DEFLATED) as z:
+tz = out / 'test-reports.zip'
+with zipfile.ZipFile(tz, 'w', zipfile.ZIP_DEFLATED) as z:
     for td in root.glob('project/app/build/test-results/**/*.xml'):
         z.write(td, td.relative_to(root).as_posix())
     for rd in root.glob('project/app/build/reports/tests/**/*.html'):
         z.write(rd, rd.relative_to(root).as_posix())
-if tzip.exists() and tzip.stat().st_size == 22:
-    tzip.unlink()
+if tz.exists() and tz.stat().st_size == 22:
+    tz.unlink()
 
 print('\n'.join(lines[:40]))
