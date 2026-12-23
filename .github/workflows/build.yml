@@ -69,12 +69,26 @@ jobs:
           fi
           ls -la "$ANDROID_HOME/platforms" "$ANDROID_HOME/ndk" | tee -a sdk-log.txt
 
-      - name: Install persistent debug keystore for consistent test signing
+      - name: Install persistent test keystore and point release signing at it
         run: |
+          set -e
           mkdir -p "$HOME/.android"
           base64 -d ci-debug.keystore.b64 > "$HOME/.android/debug.keystore"
           rm -f "$HOME/.android/debug.keystore.lock"
           sha256sum "$HOME/.android/debug.keystore"
+          # AGP ignored $HOME/.android/debug.keystore on this runner (signer cert changed every
+          # run). Drive the app's own release signingConfig from local.properties instead, so
+          # every CI APK carries the same fixed test cert (54:DF:F1:23:...).
+          cp "$HOME/.android/debug.keystore" project/ci-test.keystore
+          sha256sum project/ci-test.keystore
+          grep -q '^sdk.dir=' project/local.properties || echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> project/local.properties
+          {
+            echo "KEYSTORE_PATH=ci-test.keystore"
+            echo "KEYSTORE_PASSWORD=android"
+            echo "KEY_ALIAS=androiddebugkey"
+            echo "KEY_PASSWORD=android"
+          } >> project/local.properties
+          cat project/local.properties
 
       - name: Build APKs and run unit tests
         id: gradle
