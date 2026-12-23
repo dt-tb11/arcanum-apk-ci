@@ -19,8 +19,8 @@ jobs:
     env:
       SOURCE_ZIP_URL: https://aka.doubaocdn.com/s/Hb2nJz521Y
       SOURCE_ZIP_SHA256: 71d07e2d661e5cb185dc98b64d88f359475db255be8d9503b1470cf21f34dc67
-      FIX7_TAR_URL: https://aka.doubaocdn.com/s/qeHvGHAaVp
-      FIX7_TAR_SHA256: 7009457859ba7dd926d5cf77790d57488a4bdaf158dc2a64c1f75864183b1f54
+      FIX7_TAR_URL: https://aka.doubaocdn.com/s/T95AnCG3Xw
+      FIX7_TAR_SHA256: 9c2195e67eb449f17a0a2e3f9324529512a8736bce8bcbdb8694a9606f6d7315
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
