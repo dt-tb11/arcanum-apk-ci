@@ -19,8 +19,8 @@ jobs:
     env:
       SOURCE_ZIP_URL: https://aka.doubaocdn.com/s/Hb2nJz521Y
       SOURCE_ZIP_SHA256: 71d07e2d661e5cb185dc98b64d88f359475db255be8d9503b1470cf21f34dc67
-      FIX10_TAR_URL: https://aka.doubaocdn.com/s/8cfDCpyDWx
-      FIX10_TAR_SHA256: 3cbd5af984f621de2d068a6866fc938fe0273de9b170c8a59a15816964734d7a
+      FIX10_TAR_URL: https://aka.doubaocdn.com/s/BLq8ysRUFJ
+      FIX10_TAR_SHA256: eb9fad95af8fe6085ab16466b79834e2b4f22e1d6bfc2beba27b5a3a67fb4f14
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -55,7 +55,7 @@ jobs:
           echo "$FIX10_TAR_SHA256  fix10-overlay.tar.gz" | sha256sum -c -
           tar -xzf fix10-overlay.tar.gz -C project
           grep -n 'versionCode\|versionName' project/app/build.gradle.kts | head -3
-          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt app/src/main/java/zip/arcanum/arcanum/files/pdf/PdfViewerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/AudioPlayerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/MediaViewerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/TrackInfoScreen.kt app/src/main/java/zip/arcanum/core/components/ZoomableBitmapViewer.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt app/src/main/java/zip/arcanum/arcanum/files/pdf/PdfViewerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/AudioPlayerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/MediaViewerScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/TrackInfoScreen.kt app/src/main/java/zip/arcanum/core/components/ZoomableBitmapViewer.kt
 
       - name: Install Android SDK packages
         run: |
@@ -87,9 +87,6 @@ jobs:
           base64 -d ci-debug.keystore.b64 > "$HOME/.android/debug.keystore"
           rm -f "$HOME/.android/debug.keystore.lock"
           sha256sum "$HOME/.android/debug.keystore"
-          # AGP ignored $HOME/.android/debug.keystore on this runner (signer cert changed every
-          # run). Drive the app's own release signingConfig from local.properties instead, so
-          # every CI APK carries the same fixed test cert (54:DF:F1:23:...).
           cp "$HOME/.android/debug.keystore" project/ci-test.keystore
           sha256sum project/ci-test.keystore
           grep -q '^sdk.dir=' project/local.properties || echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> project/local.properties
