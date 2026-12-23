@@ -134,6 +134,6 @@ jobs:
           TAG="ci-build-$GITHUB_RUN_NUMBER"
           STATUS="FAILED"
           if [ "${BUILD_RC:-1}" = "0" ] && [ "${DEX_RC:-1}" = "0" ]; then STATUS="SUCCESS"; fi
-          gh release create "$TAG" --target main --title "Arcanum fix2 CI #$GITHUB_RUN_NUMBER - $STATUS (rc=${BUILD_RC:-unknown}/dex=${DEX_RC:-unknown})" --notes-file out/BUILD_SUMMARY.md
+          gh release create "$TAG" --target main --title "Arcanum CI #$GITHUB_RUN_NUMBER - $STATUS (rc=${BUILD_RC:-unknown}/dex=${DEX_RC:-unknown})" --notes-file out/BUILD_SUMMARY.md
           gh release upload "$TAG" out/* --clobber
           echo "Published release: $TAG ($STATUS)"

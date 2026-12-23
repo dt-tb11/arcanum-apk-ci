@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 413a962..850547d 100644
+index 413a962..404ec10 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -16,7 +16,7 @@ val localProps = Properties().apply {
@@ -17,8 +17,8 @@ index 413a962..850547d 100644
          targetSdk = 36
 -        versionCode = 19
 -        versionName = "1.7.1-simple5-fix1"
-+        versionCode = 20
-+        versionName = "1.7.1-simple5-fix2"
++        versionCode = 21
++        versionName = "1.7.1-simple5-fix3"
  
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
  
@@ -88,7 +88,6 @@ index 1709164..7de39ca 100644
              getSharedPreferences("makima_simple_state", Context.MODE_PRIVATE)
                  .edit().putBoolean("safe_mode", false).commit()
              StartupDiagnostics.clearCrashReports(this)
-
 diff --git a/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt b/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
 index 9cce46a..ee32e9c 100644
 --- a/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
@@ -102,7 +101,6 @@ index 9cce46a..ee32e9c 100644
                      os.write(chunk)
                      offset += chunk.size
                  }
-
 diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/EncryptedDataSource.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/EncryptedDataSource.kt
 index 25c33db..b13da30 100644
 --- a/app/src/main/java/zip/arcanum/arcanum/gallery/EncryptedDataSource.kt
@@ -116,7 +114,6 @@ index 25c33db..b13da30 100644
              throw java.io.IOException(
                  "加密卷读取失败 path=$filePath pos=$position want=$toRead"
              )
-
 diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt
 index c1072b9..07f5382 100644
 --- a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt
@@ -130,7 +127,6 @@ index c1072b9..07f5382 100644
                      os.write(chunk)
                      offset += chunk.size
                  }
-
 diff --git a/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt b/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
 index 16df078..dee2202 100644
 --- a/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
@@ -143,9 +139,8 @@ index 16df078..dee2202 100644
                  }
  
                  // Floating bottom bar
-
 diff --git a/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt b/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt
-index 141430b..4afc253 100644
+index 141430b..dfaac68 100644
 --- a/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt
 +++ b/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt
 @@ -118,7 +118,7 @@ object StartupDiagnostics {
@@ -166,3 +161,15 @@ index 141430b..4afc253 100644
                  appendLine()
                  append(Log.getStackTraceString(throwable))
              }
+@@ -242,7 +242,10 @@ object StartupDiagnostics {
+         if (exitSummary.isNotBlank() && parts.none { it.contains("ApplicationExitInfo") }) {
+             parts.add(exitSummary)
+         }
+-        if (File(filesDir, LAUNCHING_MARKER).exists()) {
++        // 只有确实存在崩溃证据（上面已收集到 crash* / native 报告）时，才把本次启动面包屑作为上下文附上。
++        // 否则一次正常启动只要 launching.marker 还在，readCrashReport 就永远非空，
++        // MainActivity.onCreate 会把它当成“上次崩溃”而每次都弹异常记录页（fix2 的误报来源）。
++        if (parts.isNotEmpty() && File(filesDir, LAUNCHING_MARKER).exists()) {
+             val cur = runCatching { File(filesDir, STARTUP_LOG).readText() }.getOrDefault("")
+             if (cur.isNotBlank() && parts.none { it.contains(cur.takeLast(500)) }) {
+                 parts.add("当前启动面包屑 startup.log:\n${cur.takeLast(8000)}")
