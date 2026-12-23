@@ -19,8 +19,8 @@ jobs:
     env:
       SOURCE_ZIP_URL: https://aka.doubaocdn.com/s/Hb2nJz521Y
       SOURCE_ZIP_SHA256: 71d07e2d661e5cb185dc98b64d88f359475db255be8d9503b1470cf21f34dc67
-      FIX7_TAR_URL: https://aka.doubaocdn.com/s/T95AnCG3Xw
-      FIX7_TAR_SHA256: 9c2195e67eb449f17a0a2e3f9324529512a8736bce8bcbdb8694a9606f6d7315
+      FIX8_TAR_URL: https://aka.doubaocdn.com/s/KqedJgOE4n
+      FIX8_TAR_SHA256: 92926e7c193504a76ae69a290026db3f77bfbe8bbff0050ccf051088cd4f3735
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -48,12 +48,12 @@ jobs:
           (cd project && sha256sum -c ../ci-changes.sha256)
           ls -la project
 
-      - name: Apply fix7 source overlay
+      - name: Apply fix8 source overlay
         run: |
           set -euxo pipefail
-          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX7_TAR_URL" -o fix7-overlay.tar.gz
-          echo "$FIX7_TAR_SHA256  fix7-overlay.tar.gz" | sha256sum -c -
-          tar -xzf fix7-overlay.tar.gz -C project
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX8_TAR_URL" -o fix8-overlay.tar.gz
+          echo "$FIX8_TAR_SHA256  fix8-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix8-overlay.tar.gz -C project
           grep -n 'versionCode\|versionName' project/app/build.gradle.kts | head -3
           cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt
 
