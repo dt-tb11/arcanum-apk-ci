@@ -29,7 +29,7 @@ log_text = log_path.read_text(errors='replace') if log_path.exists() else ''
 
 apk_infos = []
 for variant, p in apks:
-    dst_name = f'arcanum-simple5-fix1-fdroid-{variant}.apk'
+    dst_name = f'arcanum-simple5-fix2-fdroid-{variant}.apk'
     dst = out / dst_name
     shutil.copy2(p, dst)
     sha = hashlib.sha256(dst.read_bytes()).hexdigest()

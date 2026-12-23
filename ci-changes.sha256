@@ -1,4 +1,5 @@
-be57ed2a65c9a8d39ff554d76a6a849bde65dc018862f03ed5dbdc8acab143da  app/build.gradle.kts
+b178b1fa7917ca2dbdcf688f95fbe71e0e45db19d9ba386fc4183e1cec13882c  app/build.gradle.kts
+7ed51c6e5153838020a2baed57ab6a0233e4d6ccd46c90f417f0b40bb8b927bf  app/proguard-rules.pro
 863c967ccc596bcb00b48be57b5b65548a56cd4df3532b0f9bc661e69e208627  app/src/main/java/zip/arcanum/MainActivity.kt
 8bfdaf0c71f469fdef6936d7164b98b1b1d5e858360882f9aa6ddbaf3f72c214  app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
 a8fff6a1fee018375e805351f311b8c20db0798cff79a3a7d9263caa759a7007  app/src/main/java/zip/arcanum/arcanum/gallery/EncryptedDataSource.kt

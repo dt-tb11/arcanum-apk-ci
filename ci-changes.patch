@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 413a962..b7df270 100644
+index 413a962..850547d 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -16,7 +16,7 @@ val localProps = Properties().apply {
@@ -11,6 +11,17 @@ index 413a962..b7df270 100644
  
  kotlin {
      compilerOptions {
+@@ -48,8 +48,8 @@ android {
+         applicationId = "zip.arcanum.simple"
+         minSdk = 29
+         targetSdk = 36
+-        versionCode = 19
+-        versionName = "1.7.1-simple5-fix1"
++        versionCode = 20
++        versionName = "1.7.1-simple5-fix2"
+ 
+         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+ 
 @@ -87,10 +87,10 @@ android {
  
      signingConfigs {
@@ -26,6 +37,19 @@ index 413a962..b7df270 100644
          }
      }
  
+diff --git a/app/proguard-rules.pro b/app/proguard-rules.pro
+index 681a7fa..54ebc9f 100644
+--- a/app/proguard-rules.pro
++++ b/app/proguard-rules.pro
+@@ -120,3 +120,8 @@
+ -keep class zip.arcanum.arcanum.douyin.** { *; }
+ -keep class zip.arcanum.MainActivity { *; }
+ -keep class zip.arcanum.ArcanumApp { *; }
++
++# Fix Dagger @LazyClassKey (@IdentifierNameString) proxies being inlined/merged by R8,
++# which mismatched lazyClassKeyName strings and crashed getViewModelKeys() with duplicate keys.
++-keep class **.*_LazyMapKey { *; }
++-keep class *_LazyMapKey { *; }
 diff --git a/app/src/main/java/zip/arcanum/MainActivity.kt b/app/src/main/java/zip/arcanum/MainActivity.kt
 index 1709164..7de39ca 100644
 --- a/app/src/main/java/zip/arcanum/MainActivity.kt
@@ -64,9 +88,7 @@ index 1709164..7de39ca 100644
              getSharedPreferences("makima_simple_state", Context.MODE_PRIVATE)
                  .edit().putBoolean("safe_mode", false).commit()
              StartupDiagnostics.clearCrashReports(this)
-             StartupDiagnostics.markCleanSkip(this)
-             recreate()
-         })
+
 diff --git a/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt b/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
 index 9cce46a..ee32e9c 100644
 --- a/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
@@ -80,6 +102,7 @@ index 9cce46a..ee32e9c 100644
                      os.write(chunk)
                      offset += chunk.size
                  }
+
 diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/EncryptedDataSource.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/EncryptedDataSource.kt
 index 25c33db..b13da30 100644
 --- a/app/src/main/java/zip/arcanum/arcanum/gallery/EncryptedDataSource.kt
@@ -93,6 +116,7 @@ index 25c33db..b13da30 100644
              throw java.io.IOException(
                  "加密卷读取失败 path=$filePath pos=$position want=$toRead"
              )
+
 diff --git a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt b/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt
 index c1072b9..07f5382 100644
 --- a/app/src/main/java/zip/arcanum/arcanum/gallery/ui/PhotoViewerViewModel.kt
@@ -106,6 +130,7 @@ index c1072b9..07f5382 100644
                      os.write(chunk)
                      offset += chunk.size
                  }
+
 diff --git a/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt b/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
 index 16df078..dee2202 100644
 --- a/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
@@ -118,6 +143,7 @@ index 16df078..dee2202 100644
                  }
  
                  // Floating bottom bar
+
 diff --git a/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt b/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt
 index 141430b..4afc253 100644
 --- a/app/src/main/java/zip/arcanum/core/utils/StartupDiagnostics.kt
