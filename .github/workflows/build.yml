@@ -1,4 +1,4 @@
-name: build-arcanum-fix14
+name: build-arcanum-fix15
 on:
   push:
     branches:
@@ -29,6 +29,8 @@ jobs:
       FIX13_TAR_SHA256: df79dafa33972c1315a1b0c7716de2168344a02aeb751fc896213318eda0cf49
       FIX14_TAR_URL: https://aka.doubaocdn.com/s/SiGdi15dRS
       FIX14_TAR_SHA256: 489c2d1e9926318f243c8d471d6d648f7d42ef5e4ba293512168ba17b28eb4b5
+      FIX15_TAR_URL: https://aka.doubaocdn.com/s/qnX6ucqj5v
+      FIX15_TAR_SHA256: 00d56ee5c50ce0c43b5707fee4855bde2e3621bd0342b815360803264aa76bbf
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -114,6 +116,18 @@ jobs:
           test -f project/app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbGalleryUi.kt
           grep -n 'android.permission.INTERNET' project/app/src/main/AndroidManifest.xml
           cd project && sha256sum app/build.gradle.kts app/src/main/AndroidManifest.xml app/proguard-rules.pro gradle/libs.versions.toml app/src/main/java/zip/arcanum/arcanum/smb/SmbModels.kt app/src/main/java/zip/arcanum/arcanum/smb/SmbConfigStore.kt app/src/main/java/zip/arcanum/arcanum/smb/SmbClient.kt app/src/main/java/zip/arcanum/arcanum/smb/SmbRepository.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbViewModel.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbConfigUi.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbGalleryUi.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/settings/GallerySettings.kt app/src/test/java/zip/arcanum/arcanum/smb/SmbModelsTest.kt
+
+      - name: Apply fix15 SMB import and remote Douyin overlay
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX15_TAR_URL" -o fix15-overlay.tar.gz
+          echo "$FIX15_TAR_SHA256  fix15-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix15-overlay.tar.gz -C project
+          grep -n 'versionCode\|versionName' project/app/build.gradle.kts | head -3
+          test -f project/app/src/main/java/zip/arcanum/arcanum/smb/SmbImportManager.kt
+          grep -n 'MIGRATION_19_20' project/app/src/main/java/zip/arcanum/core/database/AppDatabase.kt
+          grep -n 'sourceType' project/app/src/main/java/zip/arcanum/core/database/entities/MediaFileEntity.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/smb/SmbImportManager.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbViewModel.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbGalleryUi.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt app/src/main/java/zip/arcanum/arcanum/recycle/RecycleBinManager.kt app/src/main/java/zip/arcanum/core/database/AppDatabase.kt app/src/main/java/zip/arcanum/core/database/dao/MediaFileDao.kt app/src/main/java/zip/arcanum/core/database/entities/MediaFileEntity.kt app/src/main/java/zip/arcanum/core/database/entities/RecycleItemEntity.kt
 
       - name: Install Android SDK packages
         run: |
