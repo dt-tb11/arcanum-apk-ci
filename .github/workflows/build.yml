@@ -1,4 +1,4 @@
-name: build-arcanum-fix15
+name: build-arcanum-fix16
 on:
   push:
     branches:
@@ -31,6 +31,8 @@ jobs:
       FIX14_TAR_SHA256: 489c2d1e9926318f243c8d471d6d648f7d42ef5e4ba293512168ba17b28eb4b5
       FIX15_TAR_URL: https://aka.doubaocdn.com/s/oWtzQfkKKv
       FIX15_TAR_SHA256: d6847e18ad740acb710a78477839089dd0405b8b6582e65453c413bdbc900981
+      FIX16_TAR_URL: https://aka.doubaocdn.com/s/fpHaGiHMYn
+      FIX16_TAR_SHA256: a6def85e90e0425d40bcd847a98177742f80a904e7301e8a33b6f0cf32795a36
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -129,6 +131,18 @@ jobs:
           grep -n 'sourceType' project/app/src/main/java/zip/arcanum/core/database/entities/MediaFileEntity.kt
           cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/smb/SmbImportManager.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbViewModel.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbGalleryUi.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt app/src/main/java/zip/arcanum/arcanum/recycle/RecycleBinManager.kt app/src/main/java/zip/arcanum/core/database/AppDatabase.kt app/src/main/java/zip/arcanum/core/database/dao/MediaFileDao.kt app/src/main/java/zip/arcanum/core/database/entities/MediaFileEntity.kt app/src/main/java/zip/arcanum/core/database/entities/RecycleItemEntity.kt
 
+      - name: Apply fix16 SMB streaming overlay
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX16_TAR_URL" -o fix16-overlay.tar.gz
+          echo "$FIX16_TAR_SHA256  fix16-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix16-overlay.tar.gz -C project
+          grep -n 'versionCode\|versionName' project/app/build.gradle.kts | head -3
+          test -f project/app/src/main/java/zip/arcanum/arcanum/smb/SmbStreamDataSource.kt
+          grep -n 'SmbStreamDataSourceFactory' project/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt
+          grep -n 'SmbMediaDataSource' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbRepository.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/smb/SmbStreamDataSource.kt app/src/main/java/zip/arcanum/arcanum/smb/SmbClient.kt app/src/main/java/zip/arcanum/arcanum/smb/SmbRepository.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbViewModel.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbGalleryUi.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinScreen.kt
+
       - name: Install Android SDK packages
         run: |
           set -uo pipefail
@@ -159,6 +173,9 @@ jobs:
           base64 -d ci-debug.keystore.b64 > "$HOME/.android/debug.keystore"
           rm -f "$HOME/.android/debug.keystore.lock"
           sha256sum "$HOME/.android/debug.keystore"
+          # AGP ignored $HOME/.android/debug.keystore on this runner (signer cert changed every
+          # run). Drive the app's own release signingConfig from local.properties instead, so
+          # every CI APK carries the same fixed test cert (54:DF:F1:23:...).
           cp "$HOME/.android/debug.keystore" project/ci-test.keystore
           sha256sum project/ci-test.keystore
           grep -q '^sdk.dir=' project/local.properties || echo "sdk.dir=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> project/local.properties
