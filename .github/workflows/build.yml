@@ -1,4 +1,4 @@
-name: build-arcanum-fix21
+name: build-arcanum-fix22
 on:
   push:
     branches:
@@ -43,6 +43,8 @@ jobs:
       FIX20_TAR_SHA256: 43e23fe499061119f81b104f3d6abf70b400f2aba4e44bb8faef8c65a560f62a
       FIX21_TAR_URL: https://aka.doubaocdn.com/s/xbewHoU96i
       FIX21_TAR_SHA256: 55e7c40b139bfcbb48e5341da27cf4291850feb6365b313e546fed55500b5eec
+      FIX22_TAR_URL: https://aka.doubaocdn.com/s/j6LMRA5WJa
+      FIX22_TAR_SHA256: e4789550e874a0e6b70bd9d4b0cc79ca1d221107bcd99b76ccba7b155b59b87e
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -229,6 +231,20 @@ jobs:
           grep -n 'downloadToPhone' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbRepository.kt
           grep -n 'renameOnNas' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbImportManager.kt
           test -f project/app/src/test/java/zip/arcanum/arcanum/smb/SmbRenameValidationTest.kt
+
+      - name: Apply fix22 SMBJ signing fix overlay
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX22_TAR_URL" -o fix22-overlay.tar.gz
+          echo "$FIX22_TAR_SHA256  fix22-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix22-overlay.tar.gz -C project
+          grep -n 'versionCode = 40' project/app/build.gradle.kts
+          grep -n 'versionName = "1.7.1-simple5-fix22"' project/app/build.gradle.kts
+          grep -n 'internal fun buildSmbjClientConfig' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbClient.kt
+          grep -n 'SmbjClient(buildSmbjClientConfig())' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbClient.kt
+          if grep -n 'withSigningEnabled(false)' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbClient.kt; then echo "signing still disabled!" && exit 1; fi
+          if grep -n 'withSigningRequired(false)' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbClient.kt; then echo "signingRequired override still present!" && exit 1; fi
+          test -f project/app/src/test/java/zip/arcanum/arcanum/smb/SmbjSigningConfigTest.kt
 
       - name: Install Android SDK packages
         run: |
