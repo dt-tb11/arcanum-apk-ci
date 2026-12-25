@@ -1,1 +1,1 @@
-fix16 retry 2
+fix17 retry 2 (network plugin resolve failure on #31)
