@@ -163,7 +163,7 @@ jobs:
           grep -n 'version = 21' project/app/src/main/java/zip/arcanum/core/database/AppDatabase.kt
           grep -n 'MIGRATION_20_21' project/app/src/main/java/zip/arcanum/core/database/AppDatabase.kt
           grep -n 'DROP INDEX IF EXISTS index_media_files_smbReference' project/app/src/main/java/zip/arcanum/core/database/AppDatabase.kt
-          grep -n 'MIGRATION_21_22' project/app/src/main/java/zip/arcanum/core/di/DatabaseModule.kt
+          grep -n 'MIGRATION_20_21' project/app/src/main/java/zip/arcanum/core/di/DatabaseModule.kt
           cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/core/database/AppDatabase.kt app/src/main/java/zip/arcanum/core/di/DatabaseModule.kt
 
       - name: Apply fix18 DB index and NAS entry overlay
