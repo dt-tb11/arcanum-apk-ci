@@ -1,4 +1,4 @@
-name: build-arcanum-fix17
+name: build-arcanum-fix18
 on:
   push:
     branches:
@@ -35,6 +35,8 @@ jobs:
       FIX16_TAR_SHA256: a6def85e90e0425d40bcd847a98177742f80a904e7301e8a33b6f0cf32795a36
       FIX17_TAR_URL: https://aka.doubaocdn.com/s/2cs7u1wgrs
       FIX17_TAR_SHA256: 2411b80853b5ef4ace274ce4e81f7a3cab36f2b922eb324de8809b733dd41cdf
+      FIX18_TAR_URL: https://aka.doubaocdn.com/s/21pVpLqGba
+      FIX18_TAR_SHA256: c95b3e7c42cb55095c931d6a4ff763ba6e5f4b33a3ed586a9ef47db324e57380
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -157,6 +159,22 @@ jobs:
           grep -n 'DROP INDEX IF EXISTS index_media_files_smbReference' project/app/src/main/java/zip/arcanum/core/database/AppDatabase.kt
           grep -n 'MIGRATION_20_21' project/app/src/main/java/zip/arcanum/core/di/DatabaseModule.kt
           cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/core/database/AppDatabase.kt app/src/main/java/zip/arcanum/core/di/DatabaseModule.kt
+
+      - name: Apply fix18 DB index and NAS entry overlay
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX18_TAR_URL" -o fix18-overlay.tar.gz
+          echo "$FIX18_TAR_SHA256  fix18-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix18-overlay.tar.gz -C project
+          grep -n 'versionCode\|versionName' project/app/build.gradle.kts | head -3
+          grep -n 'version = 22' project/app/src/main/java/zip/arcanum/core/database/AppDatabase.kt
+          grep -n 'MIGRATION_21_22' project/app/src/main/java/zip/arcanum/core/database/AppDatabase.kt
+          grep -n 'rebuildEntityIndices' project/app/src/main/java/zip/arcanum/core/database/AppDatabase.kt
+          grep -n 'MIGRATION_21_22' project/app/src/main/java/zip/arcanum/core/di/DatabaseModule.kt
+          grep -n 'SmbEntryBanner' project/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt
+          grep -n 'NAS / SMB 网络相册' project/app/src/main/java/zip/arcanum/settings/SettingsScreen.kt
+          grep -n '完成，去相册查看 NAS 图集' project/app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbConfigUi.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/core/database/AppDatabase.kt app/src/main/java/zip/arcanum/core/di/DatabaseModule.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/settings/SettingsScreen.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbConfigUi.kt
 
       - name: Install Android SDK packages
         run: |
