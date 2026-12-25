@@ -1,4 +1,4 @@
-name: build-arcanum-fix22
+name: build-arcanum-fix23
 on:
   push:
     branches:
@@ -45,6 +45,8 @@ jobs:
       FIX21_TAR_SHA256: 55e7c40b139bfcbb48e5341da27cf4291850feb6365b313e546fed55500b5eec
       FIX22_TAR_URL: https://aka.doubaocdn.com/s/j6LMRA5WJa
       FIX22_TAR_SHA256: e4789550e874a0e6b70bd9d4b0cc79ca1d221107bcd99b76ccba7b155b59b87e
+      FIX23_TAR_URL: https://aka.doubaocdn.com/s/GL7Eh890H8
+      FIX23_TAR_SHA256: 5dafca10a75ea6fcbb4046d9ed7109698ca56aba6c5e46949b2e8aaefa6467a9
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -245,6 +247,20 @@ jobs:
           if grep -n 'withSigningEnabled(false)' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbClient.kt; then echo "signing still disabled!" && exit 1; fi
           if grep -n 'withSigningRequired(false)' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbClient.kt; then echo "signingRequired override still present!" && exit 1; fi
           test -f project/app/src/test/java/zip/arcanum/arcanum/smb/SmbjSigningConfigTest.kt
+
+      - name: Apply fix23 gallery entry restore overlay
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX23_TAR_URL" -o fix23-overlay.tar.gz
+          echo "$FIX23_TAR_SHA256  fix23-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix23-overlay.tar.gz -C project
+          grep -n 'versionCode = 41' project/app/build.gradle.kts
+          grep -n 'versionName = "1.7.1-simple5-fix23"' project/app/build.gradle.kts
+          grep -n 'fun requestImportFolder' project/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt
+          grep -n 'GallerySelectionActionBar' project/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
+          grep -n '导入手机文件夹' project/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt
+          grep -n 'onImportFolder' project/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
 
       - name: Install Android SDK packages
         run: |
