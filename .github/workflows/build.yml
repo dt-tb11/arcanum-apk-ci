@@ -1,4 +1,4 @@
-name: build-arcanum-fix23
+name: build-arcanum-fix24
 on:
   push:
     branches:
@@ -47,6 +47,8 @@ jobs:
       FIX22_TAR_SHA256: e4789550e874a0e6b70bd9d4b0cc79ca1d221107bcd99b76ccba7b155b59b87e
       FIX23_TAR_URL: https://aka.doubaocdn.com/s/GL7Eh890H8
       FIX23_TAR_SHA256: 5dafca10a75ea6fcbb4046d9ed7109698ca56aba6c5e46949b2e8aaefa6467a9
+      FIX24_TAR_URL: https://aka.doubaocdn.com/s/dGUuIYllPG
+      FIX24_TAR_SHA256: 630eaa9103cba98e7b50e2a88636634f9a0097b48bb4a8dfcb8818cfb0f2d790
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -261,6 +263,19 @@ jobs:
           grep -n '导入手机文件夹' project/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt
           grep -n 'onImportFolder' project/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
           cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
+
+      - name: Apply fix24 NAS selection bar and default tab fix overlay
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX24_TAR_URL" -o fix24-overlay.tar.gz
+          echo "$FIX24_TAR_SHA256  fix24-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix24-overlay.tar.gz -C project
+          grep -n 'versionCode = 42' project/app/build.gradle.kts
+          grep -n 'versionName = "1.7.1-simple5-fix24"' project/app/build.gradle.kts
+          grep -n 'manualTabSelected' project/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
+          grep -n 'isSmbAlbumOpen' project/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
+          grep -n 'navigationBarsPadding' project/app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbGalleryUi.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbGalleryUi.kt app/src/main/java/zip/arcanum/settings/SettingsViewModel.kt app/src/main/java/zip/arcanum/settings/AppearanceSettings.kt app/src/main/java/zip/arcanum/core/navigation_components/BottomNavItem.kt
 
       - name: Install Android SDK packages
         run: |
