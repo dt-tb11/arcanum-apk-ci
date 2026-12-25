@@ -39,8 +39,8 @@ jobs:
       FIX18_TAR_SHA256: c95b3e7c42cb55095c931d6a4ff763ba6e5f4b33a3ed586a9ef47db324e57380
       FIX19_TAR_URL: https://aka.doubaocdn.com/s/NBkTvvNVUw
       FIX19_TAR_SHA256: b9b6bed74123824a502f69f4f1f9dc1f95d332b91e288368165f09f5bd57579d
-      FIX20_TAR_URL: https://aka.doubaocdn.com/s/3XIMVM2tiD
-      FIX20_TAR_SHA256: 161c2f7c8b16fd69517c64f356198726b1a4502d815cc72dfc4600bbaa8634e4
+      FIX20_TAR_URL: https://aka.doubaocdn.com/s/uyhc7wyU8f
+      FIX20_TAR_SHA256: 43e23fe499061119f81b104f3d6abf70b400f2aba4e44bb8faef8c65a560f62a
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
