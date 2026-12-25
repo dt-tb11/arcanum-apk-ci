@@ -1,4 +1,4 @@
-name: build-arcanum-fix20
+name: build-arcanum-fix21
 on:
   push:
     branches:
@@ -41,6 +41,8 @@ jobs:
       FIX19_TAR_SHA256: b9b6bed74123824a502f69f4f1f9dc1f95d332b91e288368165f09f5bd57579d
       FIX20_TAR_URL: https://aka.doubaocdn.com/s/uyhc7wyU8f
       FIX20_TAR_SHA256: 43e23fe499061119f81b104f3d6abf70b400f2aba4e44bb8faef8c65a560f62a
+      FIX21_TAR_URL: https://aka.doubaocdn.com/s/x2B8khDcLx
+      FIX21_TAR_SHA256: cd7e4584f82ad428343635a47e829c6c75374ce59fa26c2dcf702e1433f91646
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -111,7 +113,7 @@ jobs:
           test -f project/app/src/main/java/zip/arcanum/arcanum/recycle/RecycleBinManager.kt
           test -f project/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt
           test -f project/app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt
-          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/recycle/RecycleBinManager.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt app/src/main/java/zip/arcanum/arcanum/douyin/ui/DouyinViewModel.kt app/src/main/java/zip/arcanum/core/database/AppDatabase.kt app/src/main/java/zip/arcanum/core/database/dao/MediaFileDao.kt app/src/main/java/zip/arcanum/core/database/entities/MediaFileEntity.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/core/database/AppDatabase.kt app/src/main/java/zip/arcanum/core/database/dao/MediaFileDao.kt app/src/main/java/zip/arcanum/core/database/entities/MediaFileEntity.kt
 
       - name: Apply fix14 source overlay
         run: |
@@ -161,7 +163,7 @@ jobs:
           grep -n 'version = 21' project/app/src/main/java/zip/arcanum/core/database/AppDatabase.kt
           grep -n 'MIGRATION_20_21' project/app/src/main/java/zip/arcanum/core/database/AppDatabase.kt
           grep -n 'DROP INDEX IF EXISTS index_media_files_smbReference' project/app/src/main/java/zip/arcanum/core/database/AppDatabase.kt
-          grep -n 'MIGRATION_20_21' project/app/src/main/java/zip/arcanum/core/di/DatabaseModule.kt
+          grep -n 'MIGRATION_21_22' project/app/src/main/java/zip/arcanum/core/di/DatabaseModule.kt
           cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/core/database/AppDatabase.kt app/src/main/java/zip/arcanum/core/di/DatabaseModule.kt
 
       - name: Apply fix18 DB index and NAS entry overlay
@@ -209,6 +211,24 @@ jobs:
           grep -n 'onUpload' project/app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt
           test -f project/app/src/main/java/zip/arcanum/arcanum/smb/SmbUploadNaming.kt
           test -f project/app/src/test/java/zip/arcanum/arcanum/smb/SmbUploadNamingTest.kt
+
+      - name: Apply fix21 SMBJ file manager overlay
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX21_TAR_URL" -o fix21-overlay.tar.gz
+          echo "$FIX21_TAR_SHA256  fix21-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix21-overlay.tar.gz -C project
+          grep -n 'versionCode = 39' project/app/build.gradle.kts
+          grep -n 'versionName = "1.7.1-simple5-fix21"' project/app/build.gradle.kts
+          grep -n 'isCoreLibraryDesugaringEnabled = true' project/app/build.gradle.kts
+          grep -n 'desugar_jdk_libs:2.1.4' project/app/build.gradle.kts
+          grep -n 'implementation(libs.smbj)' project/app/build.gradle.kts
+          if grep -n 'jcifs' project/app/build.gradle.kts; then echo "jcifs dependency still present!" && exit 1; fi
+          grep -n 'com.hierynomus.smbj' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbClient.kt
+          grep -n 'AuthenticationContext(' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbClient.kt
+          grep -n 'downloadToPhone' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbRepository.kt
+          grep -n 'renameOnNas' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbImportManager.kt
+          test -f project/app/src/test/java/zip/arcanum/arcanum/smb/SmbRenameValidationTest.kt
 
       - name: Install Android SDK packages
         run: |
