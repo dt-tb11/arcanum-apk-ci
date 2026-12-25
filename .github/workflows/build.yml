@@ -1,4 +1,4 @@
-name: build-arcanum-fix24
+name: build-arcanum-fix25
 on:
   push:
     branches:
@@ -49,6 +49,8 @@ jobs:
       FIX23_TAR_SHA256: 5dafca10a75ea6fcbb4046d9ed7109698ca56aba6c5e46949b2e8aaefa6467a9
       FIX24_TAR_URL: https://aka.doubaocdn.com/s/dGUuIYllPG
       FIX24_TAR_SHA256: 630eaa9103cba98e7b50e2a88636634f9a0097b48bb4a8dfcb8818cfb0f2d790
+      FIX25_TAR_URL: https://aka.doubaocdn.com/s/NlWygHW344
+      FIX25_TAR_SHA256: 545494f3333bdb4ae612186e5bc5781bedab2128ae40857f1e6d6f881a573c7c
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -276,6 +278,20 @@ jobs:
           grep -n 'isSmbAlbumOpen' project/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
           grep -n 'navigationBarsPadding' project/app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbGalleryUi.kt
           cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbGalleryUi.kt app/src/main/java/zip/arcanum/settings/SettingsViewModel.kt app/src/main/java/zip/arcanum/settings/AppearanceSettings.kt app/src/main/java/zip/arcanum/core/navigation_components/BottomNavItem.kt
+
+      - name: Apply fix25 audit fixes overlay
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX25_TAR_URL" -o fix25-overlay.tar.gz
+          echo "$FIX25_TAR_SHA256  fix25-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix25-overlay.tar.gz -C project
+          grep -n 'versionCode = 43' project/app/build.gradle.kts
+          grep -n 'versionName = "1.7.1-simple5-fix25"' project/app/build.gradle.kts
+          grep -n 'fun smbSelectableKeysForFilter' project/app/src/main/java/zip/arcanum/arcanum/smb/SmbModels.kt
+          grep -n 'smbSelectableKeysForFilter' project/app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbViewModel.kt
+          grep -n 'defaultTabReady' project/app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt
+          test -f project/app/src/test/java/zip/arcanum/arcanum/smb/SmbSelectionKeysTest.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/smb/SmbModels.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbGalleryUi.kt app/src/main/java/zip/arcanum/arcanum/smb/ui/SmbViewModel.kt app/src/main/java/zip/arcanum/core/navigation/NavGraph.kt app/src/test/java/zip/arcanum/arcanum/smb/SmbSelectionKeysTest.kt
 
       - name: Install Android SDK packages
         run: |
