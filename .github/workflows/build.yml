@@ -1,4 +1,4 @@
-name: build-arcanum-fix27
+name: build-arcanum-fix28
 on:
   push:
     branches:
@@ -55,6 +55,8 @@ jobs:
       FIX26_TAR_SHA256: 3b6f4db9b49cb2071589f011e510fa32bca2e10f1af5ca44fae2fddb655f8d46
       FIX27_TAR_URL: https://aka.doubaocdn.com/s/ENVBBXSPSV
       FIX27_TAR_SHA256: e0d6824e6200a9794c05e1bea1e90a99e28b0bd3425b42ada48aa4f994f1b495
+      FIX28_TAR_URL: https://aka.doubaocdn.com/s/fVTcewkZIQ
+      FIX28_TAR_SHA256: c276f745d6e8e42b8adf303eb1740b1c5be6fd93ef16692afc4eb5b46c56089b
       CMAKE_BUILD_PARALLEL_LEVEL: 2
     steps:
       - name: Checkout CI repo
@@ -326,6 +328,21 @@ jobs:
           grep -n 'notif_import_failed_no_space_free' project/app/src/main/res/values-zh-rCN/strings.xml
           test -f project/app/src/test/java/zip/arcanum/arcanum/gallery/GalleryImportSupportTest.kt
           cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/arcanum/gallery/GalleryImportSupport.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryScreen.kt app/src/main/java/zip/arcanum/arcanum/gallery/ui/GalleryViewModel.kt app/src/main/java/zip/arcanum/core/notifications/InAppNotification.kt app/src/main/java/zip/arcanum/core/notifications/NotificationSpec.kt app/src/main/res/values-zh-rCN/strings.xml app/src/main/res/values/strings.xml app/src/test/java/zip/arcanum/arcanum/gallery/GalleryImportSupportTest.kt
+
+      - name: Apply fix28 vault expansion overlay
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 5 --retry-all-errors --connect-timeout 25 "$FIX28_TAR_URL" -o fix28-overlay.tar.gz
+          echo "$FIX28_TAR_SHA256  fix28-overlay.tar.gz" | sha256sum -c -
+          tar -xzf fix28-overlay.tar.gz -C project
+          grep -n 'versionCode = 46' project/app/build.gradle.kts
+          grep -n 'versionName = "1.7.1-simple5-fix28"' project/app/build.gradle.kts
+          grep -n 'fun expandVault' project/app/src/main/java/zip/arcanum/core/security/SimpleVaultManager.kt
+          grep -n 'MAX_SUPPORTED_VOLUME_GB' project/app/src/main/java/zip/arcanum/core/security/VaultExpansionSupport.kt
+          grep -n 'VaultCapacityScreen' project/app/src/main/java/zip/arcanum/settings/SettingsScreen.kt
+          test -f project/app/src/main/java/zip/arcanum/settings/VaultCapacityScreen.kt
+          test -f project/app/src/test/java/zip/arcanum/VaultExpansionSupportTest.kt
+          cd project && sha256sum app/build.gradle.kts app/src/main/java/zip/arcanum/core/security/SimpleVaultManager.kt app/src/main/java/zip/arcanum/core/security/VaultExpansionSupport.kt app/src/main/java/zip/arcanum/settings/SettingsScreen.kt app/src/main/java/zip/arcanum/settings/VaultCapacityScreen.kt app/src/main/java/zip/arcanum/settings/VaultCapacityViewModel.kt app/src/test/java/zip/arcanum/SimpleFixLogicTest.kt app/src/test/java/zip/arcanum/VaultExpansionSupportTest.kt
 
       - name: Install Android SDK packages
         run: |
